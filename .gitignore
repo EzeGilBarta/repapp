@@ -101,3 +101,6 @@ test-backend-api-complete.ps1
 .Trashes
 ehthumbs.db
 Thumbs.db
+
+# Kiro IDE internal files (specs, design docs, agent config)
+.kiro/

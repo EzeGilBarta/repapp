@@ -14,23 +14,19 @@ public class ObtenerTodasHojasDeRutaUseCase
         _hojaDeRutaRepository = hojaDeRutaRepository;
     }
 
-    public async Task<List<HojaDeRutaDto>> ExecuteAsync(Guid? tecnicoId = null)
+    public async Task<List<HojaDeRutaDto>> ExecuteAsync(Guid? tecnicoId = null, DateOnly? fechaDesde = null, DateOnly? fechaHasta = null)
     {
         List<HojaDeRutaEntity> hojas;
 
-        // Support optional tecnicoId filter
         if (tecnicoId.HasValue && tecnicoId.Value != Guid.Empty)
         {
-            // Query hojas filtered by tecnicoId
-            hojas = await _hojaDeRutaRepository.GetByTecnicoIdAsync(tecnicoId.Value);
+            hojas = await _hojaDeRutaRepository.GetByTecnicoIdAsync(tecnicoId.Value, fechaDesde, fechaHasta);
         }
         else
         {
-            // Query all hojas (for administrators)
-            hojas = await _hojaDeRutaRepository.GetAllAsync();
+            hojas = await _hojaDeRutaRepository.GetAllAsync(fechaDesde, fechaHasta);
         }
 
-        // Return list as DTOs
         return hojas.Select(MapToDto).ToList();
     }
 

@@ -29,27 +29,62 @@ public class HojaDeRutaRepository : IHojaDeRutaRepository
         );
     }
 
-    public async Task<List<HojaDeRuta>> GetByTecnicoIdAsync(Guid tecnicoId)
+    public async Task<List<HojaDeRuta>> GetByTecnicoIdAsync(Guid tecnicoId, DateOnly? fechaDesde = null, DateOnly? fechaHasta = null)
     {
         return await _retryPolicy.ExecuteWithRetryAsync(
-            async () => await _context.HojasDeRuta
-                .Include(h => h.Servicios)  // Include private field for services
-                .Where(h => h.TecnicoId == tecnicoId)
-                .OrderByDescending(h => h.Fecha)
-                .ThenByDescending(h => h.CreatedAt)
-                .ToListAsync(),
+            async () =>
+            {
+                var query = _context.HojasDeRuta
+                    .Include(h => h.Servicios)
+                    .Where(h => h.TecnicoId == tecnicoId);
+
+                if (fechaDesde.HasValue)
+                {
+                    var desde = fechaDesde.Value.ToDateTime(TimeOnly.MinValue);
+                    query = query.Where(h => h.Fecha >= desde);
+                }
+
+                if (fechaHasta.HasValue)
+                {
+                    var hasta = fechaHasta.Value.ToDateTime(TimeOnly.MaxValue);
+                    query = query.Where(h => h.Fecha <= hasta);
+                }
+
+                return await query
+                    .OrderByDescending(h => h.Fecha)
+                    .ThenByDescending(h => h.CreatedAt)
+                    .ToListAsync();
+            },
             $"GetHojasDeRutaByTecnico({tecnicoId})"
         );
     }
 
-    public async Task<List<HojaDeRuta>> GetAllAsync()
+    public async Task<List<HojaDeRuta>> GetAllAsync(DateOnly? fechaDesde = null, DateOnly? fechaHasta = null)
     {
         return await _retryPolicy.ExecuteWithRetryAsync(
-            async () => await _context.HojasDeRuta
-                .Include(h => h.Servicios)  // Include private field for services
-                .OrderByDescending(h => h.Fecha)
-                .ThenByDescending(h => h.CreatedAt)
-                .ToListAsync(),
+            async () =>
+            {
+                var query = _context.HojasDeRuta
+                    .Include(h => h.Servicios)
+                    .AsQueryable();
+
+                if (fechaDesde.HasValue)
+                {
+                    var desde = fechaDesde.Value.ToDateTime(TimeOnly.MinValue);
+                    query = query.Where(h => h.Fecha >= desde);
+                }
+
+                if (fechaHasta.HasValue)
+                {
+                    var hasta = fechaHasta.Value.ToDateTime(TimeOnly.MaxValue);
+                    query = query.Where(h => h.Fecha <= hasta);
+                }
+
+                return await query
+                    .OrderByDescending(h => h.Fecha)
+                    .ThenByDescending(h => h.CreatedAt)
+                    .ToListAsync();
+            },
             "GetAllHojasDeRuta"
         );
     }

@@ -1,14 +1,14 @@
-# PROJECT_STATUS.md
 # RepApp - Estado del Proyecto
 
-Ultima actualizacion: Marzo 2026
+Ultima actualizacion: Mayo 2026
 
 ---
 
 ## Resumen
 
 RepApp es un sistema de gestion de Hojas de Ruta para tecnicos de servicio tecnico.
-Arquitectura offline-first con backend ASP.NET Core, PWA Mobile y PWA Desktop.
+Backend ASP.NET Core + PostgreSQL. PWA Mobile con sincronizacion contra el servidor,
+cache en IndexedDB y soporte de modo offline (lectura).
 
 ---
 
@@ -19,27 +19,38 @@ Arquitectura offline-first con backend ASP.NET Core, PWA Mobile y PWA Desktop.
 | 1 | Backend Foundation | COMPLETO |
 | 2 | Backend Authentication | COMPLETO |
 | 3 | Backend Hoja de Ruta Management | COMPLETO |
-| 4 | PWA Mobile - Offline-First Foundation | PENDIENTE |
+| 4 | PWA Mobile | EN PROGRESO |
 | 5 | PWA Desktop - Administration Interface | PENDIENTE |
-| 6 | Cloud Infrastructure | PENDIENTE |
+| 6 | Cloud Infrastructure (Render) | PENDIENTE |
 
 ---
 
-## Fase Actual: Fase 4 - PWA Mobile
+## Fase 4 - PWA Mobile
 
-La proxima tarea a implementar es la **Tarea 19** del archivo `.kiro/specs/repapp-architecture/tasks.md`.
+### Implementado y funcional
 
-### Proximas tareas (en orden):
+- Autenticacion JWT (login, refresh token, logout) con tokens persistidos en IndexedDB
+- Pantalla de Hojas de Ruta con navegacion por fecha
+- Pantalla de Configuracion (modo local/remoto, test de conexion, guardado en IndexedDB)
+- Sincronizacion con el servidor:
+  - Carga desde IndexedDB al iniciar (datos inmediatos sin esperar red)
+  - Fetch en background con filtro de fecha (hoy +/- 7 dias)
+  - Deteccion de cold start de Render (banner "Recuperando conexion con el servidor")
+  - Backoff exponencial: 1s -> 2s -> 4s -> 8s -> 60s (cap), maximo 10 reintentos
+  - Deteccion de conflictos campo a campo (servidor siempre gana)
+  - Persistencia en IndexedDB (schema v3)
+  - Limpieza automatica de hojas fuera del rango +/- 7 dias en cada sync exitoso
+  - Banners de estado: sincronizando, warming up, datos locales, sync exitoso, error, reintentos agotados
+  - Reintento manual desde UI
+  - Reset automatico del endpoint al guardar configuracion
 
-- Tarea 19: Set up PWA Mobile project structure (React + TypeScript + Vite)
-- Tarea 20: Implement IndexedDB schema and service
-- Tarea 21: Implement API client with offline detection
-- Tarea 22: Implement authentication flow in PWA Mobile
-- Tarea 23: Implement Hoja de Ruta list screen
-- Tarea 24: Implement synchronization service
-- Tarea 25: Implement configuration screen
-- Tarea 26: Implement offline resilience
-- Tarea 27: Checkpoint - Ensure PWA Mobile is functional
+### Gaps conocidos (no criticos)
+
+- No hay timeout en requests HTTP (requests pueden quedar colgados indefinidamente)
+- No hay coordinacion entre multiples tabs del browser
+- No hay limpieza de IndexedDB al hacer logout
+- La app es de solo lectura respecto al servidor (no hay push phase)
+- Los tests unitarios y de propiedades estan desactualizados respecto a la arquitectura actual
 
 ---
 
@@ -47,7 +58,7 @@ La proxima tarea a implementar es la **Tarea 19** del archivo `.kiro/specs/repap
 
 ### Stack
 - ASP.NET Core .NET 6
-- PostgreSQL 12+ (3 bases de datos separadas)
+- PostgreSQL 12+
 - Entity Framework Core
 - JWT con refresh tokens (bcrypt para passwords)
 
@@ -75,24 +86,23 @@ La proxima tarea a implementar es la **Tarea 19** del archivo `.kiro/specs/repap
 - GET  /api/v1/usuarios
 - POST /api/v1/usuarios
 - PUT  /api/v1/usuarios/{id}
-- GET  /api/v1/hojas-ruta
+- GET  /api/v1/hojas-ruta?tecnicoId=&fechaDesde=&fechaHasta=
 - POST /api/v1/hojas-ruta
 - PUT  /api/v1/hojas-ruta/{id}
 - PUT  /api/v1/hojas-ruta/{id}/asignar
 
 ### Middleware activo
-- JwtAuthenticationMiddleware (valida Bearer token, setea ClaimsPrincipal)
-- RoleAuthorizationAttribute (control de acceso por rol)
+- JwtAuthenticationMiddleware
+- RoleAuthorizationAttribute
 - RateLimitingMiddleware (5 intentos/min en endpoints de auth)
-- ApiVersionMiddleware (agrega header X-API-Version: 1.0.0)
-- ClientVersionValidationMiddleware (valida X-Client-Version)
-- GlobalExceptionHandlingMiddleware (manejo centralizado de errores)
+- ApiVersionMiddleware
+- ClientVersionValidationMiddleware
+- GlobalExceptionHandlingMiddleware
 
 ### Notas conocidas
-- Hay 3 roles en la BD en lugar de 2 ("Administrador", "Tecnico", "Tecnico") por un
-  problema de encoding en una migracion anterior. No es critico para el funcionamiento.
+- Hay 3 roles en la BD en lugar de 2 por un problema de encoding en una migracion anterior. No es critico.
 - Las migraciones se ejecutan automaticamente al iniciar el servidor.
-- En modo Development se ignora el redirect HTTPS (configurado en Program.cs).
+- En modo Development se ignora el redirect HTTPS.
 
 ---
 
@@ -103,24 +113,21 @@ La proxima tarea a implementar es la **Tarea 19** del archivo `.kiro/specs/repap
 3. Ejecutar: `.\run-api-server.ps1`
 4. Verificar con: `powershell -ExecutionPolicy Bypass -File test-backend-api-complete.ps1`
 
+## Como levantar la PWA Mobile
+
+```bash
+cd RepApp.PWAMobile
+npm install
+npm run build
+npm run preview -- --host
+```
+
+Luego en la app ir a Configuracion y ajustar el endpoint segun el entorno.
+
 ---
 
-## Spec del proyecto
+## Proximas tareas sugeridas
 
-El spec completo esta en `.kiro/specs/repapp-architecture/`:
-- `requirements.md` - Requisitos funcionales y no funcionales
-- `design.md` - Diseno de arquitectura
-- `tasks.md` - Plan de implementacion con todas las tareas
-
----
-
-## Contexto para nueva sesion de Kiro
-
-Para continuar el desarrollo en una nueva sesion:
-
-1. Leer este archivo para entender el estado actual
-2. Leer `.kiro/specs/repapp-architecture/tasks.md` para ver las tareas pendientes
-3. La proxima tarea es la **19** (PWA Mobile setup)
-4. El backend esta completo y testeado - no requiere cambios salvo bugs
-5. Los scripts locales (`run-api-server.ps1`, `test-backend-api-complete.ps1`) estan
-   en `.gitignore` - cada desarrollador debe crearlos desde los `.example.ps1`
+- Fase 4 (continuar): agregar timeout en requests HTTP, push phase para cambios locales
+- Fase 5: PWA Desktop (interfaz de administracion)
+- Fase 6: Deploy en Render, configurar variables de entorno de produccion

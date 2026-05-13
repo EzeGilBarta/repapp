@@ -11,6 +11,17 @@ ExpandEnvironmentVariables(builder.Configuration);
 // Add services to the container.
 builder.Services.AddControllers();
 
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("DevPolicy", policy =>
+    {
+        policy
+            .AllowAnyOrigin()
+            .AllowAnyHeader()
+            .AllowAnyMethod();
+    });
+});
+
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
@@ -85,6 +96,8 @@ builder.Services.AddScoped<RepApp.Application.UseCases.Usuario.ObtenerUsuariosPo
 builder.Services.AddScoped<RepApp.Application.UseCases.Rol.ObtenerTodosRolesUseCase>();
 
 var app = builder.Build();
+
+app.UseCors("DevPolicy");
 
 // Run database migrations on startup (optional - can be disabled for production)
 // Uncomment the following line to enable automatic migrations on startup:

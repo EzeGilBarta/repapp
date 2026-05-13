@@ -34,11 +34,13 @@ public class HojasDeRutaController : ControllerBase
     /// <returns>List of hojas de ruta</returns>
     [HttpGet]
     [RoleAuthorization("Tecnico", "Administrador")]
-    public async Task<ActionResult<List<HojaDeRutaDto>>> GetHojasDeRuta([FromQuery] Guid? tecnicoId = null)
+    public async Task<ActionResult<List<HojaDeRutaDto>>> GetHojasDeRuta(
+        [FromQuery] Guid? tecnicoId = null,
+        [FromQuery] string? fechaDesde = null,
+        [FromQuery] string? fechaHasta = null)
     {
         try
         {
-            // Get current user role and ID from JWT claims
             var userRole = User.FindFirst(ClaimTypes.Role)?.Value;
             var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
@@ -47,7 +49,10 @@ public class HojasDeRutaController : ControllerBase
                 return Unauthorized(new { message = "Usuario no autenticado" });
             }
 
-            // If user is Técnico, filter by their own ID regardless of query parameter
+            DateOnly? desde = DateOnly.TryParse(fechaDesde, out var d) ? d : null;
+            DateOnly? hasta = DateOnly.TryParse(fechaHasta, out var h) ? h : null;
+
+            // Técnico always sees only their own hojas
             if (userRole.Equals("Tecnico", StringComparison.OrdinalIgnoreCase))
             {
                 if (!Guid.TryParse(userId, out var userGuid))
@@ -55,12 +60,12 @@ public class HojasDeRutaController : ControllerBase
                     return BadRequest(new { message = "ID de usuario inválido" });
                 }
 
-                var hojasTecnico = await _obtenerTodasHojasDeRutaUseCase.ExecuteAsync(userGuid);
+                var hojasTecnico = await _obtenerTodasHojasDeRutaUseCase.ExecuteAsync(userGuid, desde, hasta);
                 return Ok(hojasTecnico);
             }
 
-            // If user is Administrador, show all or filter by tecnicoId if provided
-            var hojas = await _obtenerTodasHojasDeRutaUseCase.ExecuteAsync(tecnicoId);
+            // Administrador: all hojas or filtered by tecnicoId
+            var hojas = await _obtenerTodasHojasDeRutaUseCase.ExecuteAsync(tecnicoId, desde, hasta);
             return Ok(hojas);
         }
         catch (ArgumentException ex)

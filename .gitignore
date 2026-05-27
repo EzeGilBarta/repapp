@@ -102,5 +102,20 @@ test-backend-api-complete.ps1
 ehthumbs.db
 Thumbs.db
 
+# Node.js
+node_modules/
+.pnpm-store/
+npm-debug.log*
+.pnpm-debug.log*
+
+# Build artifacts
+dist/
+coverage/
+.cache/
+
+# Logs
+logs/
+*.log
+
 # Kiro IDE internal files (specs, design docs, agent config)
 .kiro/
